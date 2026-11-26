@@ -1,0 +1,14 @@
+begin;
+select plan(10);
+select ok(has_function_privilege('authenticated','public.get_consumption_report(date,date,uuid)','execute'),'authenticated can call consumption report');
+select ok(has_function_privilege('authenticated','public.get_stock_valuation_report(uuid)','execute'),'authenticated can call valuation report');
+select ok(has_function_privilege('authenticated','public.get_audit_timeline(date,date,integer,integer)','execute'),'authenticated can call audit report');
+select ok(not has_function_privilege('anon','public.get_consumption_report(date,date,uuid)','execute'),'anonymous cannot call consumption report');
+select ok(not has_function_privilege('anon','public.get_stock_valuation_report(uuid)','execute'),'anonymous cannot call valuation report');
+select ok(not has_function_privilege('anon','public.get_audit_timeline(date,date,integer,integer)','execute'),'anonymous cannot call audit report');
+select ok((select prosecdef from pg_proc where oid='public.get_consumption_report(date,date,uuid)'::regprocedure),'consumption query runs as a guarded definer');
+select ok((select prosecdef from pg_proc where oid='public.get_stock_valuation_report(uuid)'::regprocedure),'valuation query runs as a guarded definer');
+select ok((select prosecdef from pg_proc where oid='public.get_audit_timeline(date,date,integer,integer)'::regprocedure),'audit query runs as a guarded definer');
+select ok((select proconfig @> array['search_path=""'] from pg_proc where oid='public.get_audit_timeline(date,date,integer,integer)'::regprocedure),'audit function has empty search path');
+select * from finish();
+rollback;

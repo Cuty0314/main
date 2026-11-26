@@ -1,0 +1,48 @@
+name: Validación
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v6
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Pruebas de interfaz
+        run: npm run test:run
+      - name: Compilar
+        run: npm run build
+
+  database:
+    name: Migraciones y pruebas SQL
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v6
+      - name: Configurar Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Iniciar Supabase local
+        run: supabase start
+      - name: Recrear base y aplicar migraciones
+        run: supabase db reset
+      - name: Ejecutar pruebas pgTAP
+        run: supabase test db

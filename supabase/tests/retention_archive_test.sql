@@ -1,0 +1,17 @@
+begin;
+select plan(13);
+select ok((select relrowsecurity from pg_class where oid='archive.records'::regclass),'archive table has RLS enabled');
+select ok((select relkind='p' from pg_class where oid='archive.records'::regclass),'archive records are partitioned');
+select ok(not has_schema_privilege('authenticated','archive','usage'),'authenticated users cannot access private archive schema');
+select ok(not has_table_privilege('authenticated','archive.records','select'),'clients cannot read archived payloads directly');
+select ok(has_function_privilege('authenticated','public.search_archive_records(date,date,text,text,integer,integer)','execute'),'authenticated clients can use guarded archive search');
+select ok(not has_function_privilege('anon','public.search_archive_records(date,date,text,text,integer,integer)','execute'),'anonymous users cannot search archive');
+select ok(has_function_privilege('postgres','archive.process_closed_records(integer)','execute'),'database scheduler can run archive process');
+select ok(not has_function_privilege('authenticated','archive.process_closed_records(integer)','execute'),'clients cannot run archive process');
+select ok(exists(select 1 from cron.job where jobname='gmnoa-archive-closed-records'),'archive job is scheduled');
+select ok(pg_get_functiondef('public.get_consumption_report(date,date,uuid)'::regprocedure) like '%archive.records%','recent consumption retains access to archived costs');
+select ok((select prosecdef from pg_proc where oid='public.search_archive_records(date,date,text,text,integer,integer)'::regprocedure),'archive query enforces permissions as a definer');
+select ok((select proconfig @> array['search_path=""'] from pg_proc where oid='public.search_archive_records(date,date,text,text,integer,integer)'::regprocedure),'archive query has an empty search path');
+select ok(pg_get_functiondef('archive.process_closed_records(integer)'::regprocedure) like '%5 years%','archive cutoff is five years');
+select * from finish();
+rollback;
